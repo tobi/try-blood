@@ -60,8 +60,8 @@ def exercise(binary, path, event):
         if event == 'scroll':
             # 11 terminal rows - 1 context - 4 chrome = 6 result rows.
             def check_window(first, selected, height=6):
-                body = seen.split(b'\x1b[J')[-1]
-                plain = re.sub(rb'\x1b\[[0-9;]*m', b'', body).decode()
+                body = seen.split(b'\x1b[?2026h')[-1]
+                plain = re.sub(rb'\x1b\[[0-9;]*[mKJ]', b'', body).decode()
                 assert re.findall(r'item(\d+)', plain) == [f'{i:02}' for i in range(first, first + height)], plain
                 assert f'›   item{selected:02}' in plain, plain
 
@@ -122,6 +122,10 @@ def exercise(binary, path, event):
             seen.extend(os.read(master, 65536))
         assert termios.tcgetattr(slave) == before
         assert b'\x1b[?2004h' in seen and b'\x1b[?2004l' in seen
+        # Every frame ends its synchronized update; exit does so once more, in
+        # case a write failed halfway through one.
+        assert seen.count(b'\x1b[?2026l') == seen.count(b'\x1b[?2026h') + 1
+        assert seen.count(b'\x1b[?7h') == seen.count(b'\x1b[?7l') + 1
         assert not any(seq in seen for seq in (b'?1049', b'?1047', b'?47h', b'\x1b[H'))
         assert os.waitstatus_to_exitcode(status) == (0 if event in ('select', 'direct') else 1)
         if event == 'select':

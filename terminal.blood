@@ -57,22 +57,31 @@ priv fn playback(mut s: Session, opts: Options) -> Action needs { std.sys.Stdio,
 
 // Stay on the main screen. Each paint starts and finishes at the first
 // column of the first picker line, even when the terminal scrolls up.
+// Lines are replaced one by one inside a synchronized update (mode 2026):
+// clearing the whole picker first shows as a flicker while typing. A line is
+// cleared before its text, as a full one leaves the cursor on its last cell.
+// Autowrap is off meanwhile: a terminal may draw a grapheme wider than we
+// measured it, and must not spill onto the next row. It is on afterwards,
+// as shells expect, even if the caller had turned it off.
 priv fn inline_frame(body: str, rows: u64) -> str {
-    let out = "\r\x1b[?25l\x1b[J"
-    let count: u64 = 0
-    for line in body.lines() {
-        if count == rows { break }
-        if count > 0 { out.push("\r\n") }
-        out.push(line)
-        count += 1
+    let lines = body.lines()
+    let count = std.num.min(lines.len(), rows)
+    let out = "\x1b[?2026h\x1b[?7l\x1b[?25l\x1b[0m"
+    for i in 0..count {
+        out.push(if i == 0 { "\r" } else { "\r\n" })
+        // the last one also clears what a taller frame left below it
+        out.push(if i + 1 == count { "\x1b[J" } else { "\x1b[K" })
+        out.push(lines[i])
     }
     out.push("\r")
     if count > 1 { out.push("\x1b[${count - 1}A") }
+    out.push("\x1b[?7h\x1b[?2026l")
     out
 }
 
+// A failed write may have cut a frame short: leave its modes first.
 priv fn restore(move console: Console) needs { std.sys.Fs, TerminalHost } {
-    std.sys.Fs.write_all(console.fd, "\r\x1b[J\x1b[0m\x1b[?2004l\x1b[?25h") ?? ()
+    std.sys.Fs.write_all(console.fd, "\x1b[?7h\x1b[?2026l\r\x1b[J\x1b[0m\x1b[?2004l\x1b[?25h") ?? ()
     TerminalHost.close(move console)
 }
 
@@ -162,8 +171,14 @@ pub fn select_workspace(opts: Options, query: str, today: str, now: u64) -> Acti
 
 test "inline repaint returns to its origin without switching buffers" {
     let screen = inline_frame("a\nb\nc", 2)
-    assert screen.ends_with("a\r\nb\r\x1b[1A")
+    assert screen.ends_with("a\r\n\x1b[Jb\r\x1b[1A\x1b[?7h\x1b[?2026l")
     assert !screen.contains("1049")
+}
+
+test "a repaint clears each line only just before its new text" {
+    let start = "\x1b[?2026h\x1b[?7l\x1b[?25l\x1b[0m"
+    assert inline_frame("a\nb\nc", 9) == "$start\r\x1b[Ka\r\n\x1b[Kb\r\n\x1b[Jc\r\x1b[2A\x1b[?7h\x1b[?2026l"
+    assert inline_frame("a", 9) == "$start\r\x1b[Ja\r\x1b[?7h\x1b[?2026l"
 }
 
 pub fn confirm_removal(opts: Options, name: str) -> Action
