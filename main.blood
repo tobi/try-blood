@@ -90,7 +90,10 @@ priv fn run() -> u8
     if action is .Cancel { std.sys.Stdio.eprintln("Cancelled."); return 1 }
     if action is .Invalid(msg) { return error(msg) }
     if action is .Data(lines) {
-        for line in lines { std.sys.Stdio.write_out("$line\n")? }
+        // One write for the whole listing, not one syscall per workspace.
+        let out = ""
+        for line in lines { out.push("$line\n") }
+        std.sys.Stdio.write_out(out)?
         return 0
     }
     let script = ws.script(action)?
