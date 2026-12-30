@@ -18,7 +18,7 @@ for sh in bash zsh; do
         try --and-keys ENTER "two words" >/dev/null
         test "$PWD" = "$root/$(date +%F)-two-words"
         test "$(try list two | cat)" = "$(date +%F)-two-words"
-        test "$(try --version)" = "try 0.4.0"
+        test "$(try --version)" = "try 0.5.0"
         try --and-keys CTRL-R,new,ENTER two-words >/dev/null 2>&1
         test "$PWD" = "$root/$(date +%F)-new"
         cd "$HOME"
@@ -44,7 +44,7 @@ if command -v fish >/dev/null; then
         try --and-keys ENTER fish >/dev/null; or exit 1
         test "$PWD" = "$root/"(date +%F)"-fish"; or exit 1
         try list fish | string match -q (date +%F)"-fish"; or exit 1
-        test (try --version) = "try 0.4.0"; or exit 1
+        test (try --version) = "try 0.5.0"; or exit 1
         cd "$HOME"
         try --and-keys CTRL-D,ENTER,YES,ENTER fish 2>/dev/null; or exit 1
         test "$PWD" = "$HOME"; or exit 1

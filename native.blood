@@ -39,8 +39,11 @@ priv fn setup(tty: std.os.Fd, mut poll: std.sys.Poller) -> (std.sys.SignalWatche
     (watcher, saved)
 }
 
-priv fn open_terminal() -> std.os.Fd needs { std.sys.Fs, std.sys.Tty } fails { std.sys.IoError } {
-    for path in ["/dev/fd/0", "/dev/fd/2", "/dev/fd/1"] {
+priv fn open_terminal() -> std.os.Fd needs { std.sys.Fs, std.sys.Tty, std.sys.Stdio } fails { std.sys.IoError } {
+    // Do not reopen pipes, files or device redirections read/write.
+    for number in [0i32, 2i32, 1i32] {
+        if !std.sys.Stdio.is_tty(number) { continue }
+        let path = "/dev/fd/$number"
         let fd = std.sys.Fs.open(path, .ReadWrite) catch { std.sys.IoError { .. } => continue }
         let _ = std.sys.Tty.winsize(fd) catch { std.sys.IoError { .. } => {
             std.sys.Fs.close_quiet(move fd)
@@ -51,7 +54,7 @@ priv fn open_terminal() -> std.os.Fd needs { std.sys.Fs, std.sys.Tty } fails { s
     std.sys.Fs.open("/dev/tty", .ReadWrite)?
 }
 
-pub layer TerminalHost.Native: TerminalHost needs { std.sys.Fs, std.sys.Tty, std.sys.Poll, std.sys.Signals } {
+pub layer TerminalHost.Native: TerminalHost needs { std.sys.Fs, std.sys.Tty, std.sys.Poll, std.sys.Signals, std.sys.Stdio } {
     fn open() -> Console fails { std.sys.IoError } {
         let fd = open_terminal()?
         let poll = std.sys.Poll.open() catch { e => {

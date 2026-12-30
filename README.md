@@ -6,7 +6,16 @@ https://github.com/user-attachments/assets/06daf97b-3cb0-4131-b103-01d3747999b2
 
 ## Get started
 
-With the binary on PATH as `try`, run the line for your shell. Put that line in your shell config to activate it in every new session:
+Download a binary from [the latest release](https://github.com/tobi/try-blood/releases/latest). On macOS 15 or later, choose `try-macos-arm64` (Apple Silicon) or `try-macos-x86_64` (Intel). On Linux, choose `try-linux-arm64` or `try-linux-x86_64`. `try.com` is the portable alternative for both architectures. Each release includes `SHA256SUMS`.
+
+For example, from your download directory on Apple Silicon:
+
+```sh
+mkdir -p ~/.local/bin
+install -m 755 try-macos-arm64 ~/.local/bin/try
+```
+
+With `~/.local/bin` on PATH, run the line for your shell. Put that line in your shell config to activate it in every new session:
 
 ```sh
 source <(command try init zsh)    # Zsh
@@ -84,14 +93,19 @@ Build on Linux with Blood 0.0.23, Clang and LLD 23, Bash, GNU utilities, ripgrep
 export COSMOCC=/path/to/cosmocc/bin/cosmocc
 just ape             # build and exercise try.com
 just arm             # test that same file via qemu-aarch64 -cpu cortex-a53
-just cosmo           # optional static Linux x86-64 ELF: try-cosmo
+just cosmo           # static Linux x86-64 ELF: try-cosmo
+just linux-arm       # static Linux ARM64 ELF + QEMU tests
+just macos           # cross-link both native Mach-O binaries on Linux
+just release         # verify and stage binaries + checksums in dist/
 ```
 
 `main` selects `provide { Backend }`. The `Files`, `System` and `TerminalHost` services in `platform.blood` isolate read-only filesystem access, executable discovery and the terminal. The linear console must be consumed during cleanup. `native.blood` provides standard Blood layers. `ape/build.sh` stages the same application with `ape/portable.blood.in` instead, adding the Cosmo FFI allowlist only in the temporary package. The C code bridges platform layouts and APIs; selection, naming, confirmation, script generation and navigation remain in Blood.
 
-The build merges release Blood LLVM IR with LLD and optimizes for size (`-Oz`) once per architecture. The APE links Cosmopolitan’s `-mtiny` runtime, trading runtime tracing and some throughput for size. It compiles generic Blood LLVM IR for each architecture, adapts thread-local storage (including preserving x86 flags and reserving ARM registers), and remaps generated runtime calls before linking. This is tied to the compiler ABI: review the IR, runtime map and TLS handling when changing compiler versions. Both Cosmopolitan outputs use the same provider. Neither depends on the native Linux terminal backend.
+The build merges release Blood LLVM IR with LLD and optimizes for size (`-Oz`) once per architecture. The APE links Cosmopolitan’s `-mtiny` runtime, trading runtime tracing and some throughput for size. It compiles generic Blood LLVM IR for each architecture, adapts thread-local storage (including preserving x86 flags and reserving ARM registers), and remaps generated runtime calls before linking. This is tied to the compiler ABI: review the IR, runtime map and TLS handling when changing compiler versions. The APE, static Linux binaries and Windows PE share the Cosmopolitan provider. The Windows file is linked from the x86-64 image with `apelink -V pe`. The macOS builds use the native Blood provider, LLVM 23 tools (`llvm-link`, `ld64.lld`, `llvm-objdump`) and a checksum-pinned Zig libSystem stub. They are ad hoc signed, not notarized.
 
-Tested on Linux x86-64 and Linux AArch64 under QEMU user emulation. This is not evidence of native ARM hardware, macOS, BSD or Windows compatibility. A Wine smoke test stalled at startup; do not rely on Windows support. The hooks target Bash, Zsh and Fish, not PowerShell. Named time zones use the host zone database when available, otherwise Cosmopolitan's embedded subset.
+The picker prefers a terminal on stdin, stderr or stdout, then falls back to `/dev/tty`. On native macOS, keep at least one of these streams attached to a terminal: `kqueue` can reject the fallback device. The portable provider uses `select` on Unix for ordinary terminal descriptors.
+
+Linux tests run on x86-64 and under QEMU for ARM64. The macOS cross-build checks validate the file format and signature, not runtime behavior. The Windows x86-64 executable is experimental. For the full shell integration on Windows, use the Linux build in WSL: the hooks target Bash, Zsh and Fish, not PowerShell, and require file descriptor 3 to reach the binary. Named time zones use the host zone database when available, otherwise Cosmopolitan's embedded subset.
 
 ## Verification
 

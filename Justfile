@@ -39,3 +39,17 @@ arm:
     bash tests/arm.sh
 
 verify-all: verify stress cosmo ape arm
+
+linux-arm:
+    ./ape/build.sh --linux-arm64
+    bash tests/linux-arm.sh
+
+macos:
+    bash release/macos.sh
+
+# Build only; publication is a separate step. Use a clean checkout.
+release: verify-all linux-arm macos
+    install -m755 try-cosmo dist/try-linux-x86_64
+    install -m755 try-cosmo-arm64 dist/try-linux-arm64
+    install -m755 try.com try-windows-x86_64.exe dist/
+    cd dist && sha256sum try-linux-arm64 try-linux-x86_64 try-macos-arm64 try-macos-x86_64 try-windows-x86_64.exe try.com > SHA256SUMS

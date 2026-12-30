@@ -21,6 +21,12 @@ def exercise(binary, path, event):
     if not pid:
         os.close(master)
         os.login_tty(slave)
+        if isinstance(event, tuple):
+            # Leave just stderr, just stdout, or no stdio tty. None of the
+            # redirected descriptors may be mistaken for a terminal.
+            for number in event:
+                with open(os.devnull, 'rb' if number == 0 else 'wb') as dev:
+                    os.dup2(dev.fileno(), number)
         if event == 'select':
             os.execlp('bash', 'bash', '-c',
                       'source <("$1" init bash "$2"); try && printf "cwd=%s\\n" "$PWD"',
@@ -94,7 +100,12 @@ def exercise(binary, path, event):
             os.write(master, b'B\r')
             until(b'\x1b[?25h')
         else:
-            if isinstance(event, bytes):
+            if isinstance(event, tuple):
+                time.sleep(.2)  # survive a wait cycle before pressing a key
+                os.write(master, b'\x1b[B')
+                until(b'2 / 2')
+                os.write(master, b'\x1b')
+            elif isinstance(event, bytes):
                 os.write(master, event)
             else:
                 os.kill(pid, event)
@@ -118,7 +129,7 @@ def exercise(binary, path, event):
         elif event == 'direct':
             assert b'# if you can read this' in seen and b'command touch' in seen
             assert os.fsencode(path) + b'/older' in seen, seen[-250:]
-        else:
+        elif not isinstance(event, tuple) or 2 not in event:
             assert b'Cancelled.' in seen
     finally:
         if pid:
@@ -132,7 +143,7 @@ with tempfile.TemporaryDirectory() as root:
     os.mkdir(root + '/older')
     os.utime(root + '/older', (10, 10))
     os.mkdir(root + '/newer')
-    for case in ('select', 'direct', b'\x1b', b'\x03', signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
+    for case in ('select', 'direct', (0, 1), (0, 2), (0, 1, 2), b'\x1b', b'\x03', signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
         os.utime(root + '/older', (10, 10))
         exercise(sys.argv[1], root, case)
     with tempfile.TemporaryDirectory() as catalog:

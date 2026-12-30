@@ -19,7 +19,12 @@ sed -i 's/"fcntl"/"fcntl", "try_*"/' "$work/src/package.blood"
 cp ape/*.{c,map} "$work/"
 cd "$work"
 arches=(x86_64 aarch64)
-if [[ ${1:-} == --linux ]]; then arches=(x86_64); fi
+case ${1:-} in
+    --linux) arches=(x86_64) ;;
+    --linux-arm64) arches=(aarch64) ;;
+    '') ;;
+    *) echo 'usage: ape/build.sh [--linux|--linux-arm64]' >&2; exit 2 ;;
+esac
 for arch in "${arches[@]}"; do
     target=$arch-unknown-linux-gnu
     (cd src && "$blood" build --release --target "$target" --emit ir -o "../$arch")
@@ -64,14 +69,21 @@ for arch in "${arches[@]}"; do
     fi
 done
 flags=(-Oz -Wall -Wextra -Werror "-Wl,--gc-sections")
-if [[ ${1:-} == --linux ]]; then
+if [[ ${#arches[@]} == 1 ]]; then
     output=try-cosmo
-    x86_64-unknown-cosmo-cc -moptlinux "${flags[@]}" -o linked.dbg blood.o platform.c runtime.c tty.c
-    x86_64-linux-cosmo-strip -o "$output" linked.dbg
+    if [[ $arch == aarch64 ]]; then output=try-cosmo-arm64; fi
+    "$arch-unknown-cosmo-cc" -moptlinux "${flags[@]}" -o linked.dbg "$obj" platform.c runtime.c tty.c
+    "$arch-linux-cosmo-strip" -o "$output" linked.dbg
+    # optlinux on ARM inherits Cosmo's multi-OS FreeBSD marker.
+    "$arch-linux-cosmo-elfedit" --output-osabi none "$output"
     zipcopy linked.dbg "$output"
 else
     output=try.com
-    cosmocc -mtiny "${flags[@]}" -o "$output" blood.o platform.c runtime.c tty.c
+    # Keep the WinMain stack clear of Wine 11's DLL mapping range.
+    cosmocc -mtiny -Wl,--defsym=ape_stack_vaddr=0x600000000000 "${flags[@]}" -o "$output" blood.o platform.c runtime.c tty.c
+    # Use the same linked x86-64 image, without the Unix/ARM loaders.
+    apelink -V pe -s -o try-windows-x86_64.exe "$output.dbg"
+    mv -fT try-windows-x86_64.exe "$OLDPWD/try-windows-x86_64.exe"
 fi
 chmod 755 "$output"
 mv -fT "$output" "$OLDPWD/$output"
