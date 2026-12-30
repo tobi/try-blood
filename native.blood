@@ -39,9 +39,21 @@ priv fn setup(tty: std.os.Fd, mut poll: std.sys.Poller) -> (std.sys.SignalWatche
     (watcher, saved)
 }
 
+priv fn open_terminal() -> std.os.Fd needs { std.sys.Fs, std.sys.Tty } fails { std.sys.IoError } {
+    for path in ["/dev/fd/0", "/dev/fd/2", "/dev/fd/1"] {
+        let fd = std.sys.Fs.open(path, .ReadWrite) catch { std.sys.IoError { .. } => continue }
+        let _ = std.sys.Tty.winsize(fd) catch { std.sys.IoError { .. } => {
+            std.sys.Fs.close_quiet(move fd)
+            continue
+        } }
+        return fd
+    }
+    std.sys.Fs.open("/dev/tty", .ReadWrite)?
+}
+
 pub layer TerminalHost.Native: TerminalHost needs { std.sys.Fs, std.sys.Tty, std.sys.Poll, std.sys.Signals } {
     fn open() -> Console fails { std.sys.IoError } {
-        let fd = std.sys.Fs.open("/dev/tty", .ReadWrite)?
+        let fd = open_terminal()?
         let poll = std.sys.Poll.open() catch { e => {
             std.sys.Fs.close_quiet(move fd)
             fail e
