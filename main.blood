@@ -92,7 +92,8 @@ priv fn run() -> u8
     if action is .Data(lines) {
         // One write for the whole listing, not one syscall per workspace.
         let out = ""
-        for line in lines { out.push("$line\n") }
+        let separator = if opts.print0 { "\u{0}" } else { "\n" }
+        for line in lines { out.push(line); out.push(separator) }
         std.sys.Stdio.write_out(out)?
         return 0
     }

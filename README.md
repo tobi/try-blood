@@ -38,6 +38,7 @@ try api redis                # match both words in either order
 try -                        # most recent other workspace
 try go redis                 # enter the best match; never creates
 try path redis               # print its absolute path without touching it
+try list --paths --print0    # terminate each path with NUL for xargs -0
 try list --paths --limit 5   # five recent absolute paths
 try cd new                   # search for a reserved word like “new”
 try new two words            # create YYYY-MM-DD-two-words and enter it
