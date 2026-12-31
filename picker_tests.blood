@@ -111,3 +111,11 @@ test "the picker spans the whole terminal" {
     assert frame.contains(std.text.repeat("─", 240))
     for line in frame.lines() { if line.contains("just now") { assert std.text.str_width(line) == 240 } }
 }
+
+test "typed characters light up one by one in the date column" {
+    let entries: Vec<Entry> = [Entry { name: "2025-11-01-alpha", modified: 100 }]
+    let frame = render(picker("5-1"), entries, rank(entries, "5-1", 100), 100, 80, 10, true)
+    // only the typed 5, - and 1 are marked, not the whole date or the age
+    assert frame.contains("\x1b[1;4;38;5;215m5-1\x1b[0m")
+    assert !frame.contains("\x1b[1;38;5;215m   ")
+}

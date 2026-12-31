@@ -65,6 +65,7 @@ priv const AMBER: str = "1;38;5;215"
 priv const MUTE: str = "38;5;245"
 priv const MINT: str = "1;38;5;115"
 priv const CORAL: str = "1;38;5;210"
+priv const MATCH: str = "1;4;38;5;215"
 
 
 priv fn search_line(state: Picker, entries: Vec<Entry>, hits: Vec<Hit>, cols: u64, color: bool) -> str {
@@ -112,7 +113,7 @@ priv fn result_line(entry: Entry, hit: Hit, now: u64, cols: u64, selected: bool,
         let next = std.text.next_grapheme(name, pos)
         let end = if original < entry.name.len() { std.text.next_grapheme(entry.name, original) } else { original }
         let matched = for offset in hit.positions { if original <= offset && offset < end { break true } } else { false }
-        let ink = if matched { "1;4;38;5;215" } else { base }
+        let ink = if matched { MATCH } else { base }
         if ink != style {
             out.push(paint(name[run..pos].clone(), style, color))
             style = ink.clone()
@@ -124,8 +125,24 @@ priv fn result_line(entry: Entry, hit: Hit, now: u64, cols: u64, selected: bool,
     out.push(paint(name[run..name.len()].clone(), style, color))
     if !suffix.is_empty() || selected {
         out.push(std.text.repeat(" ", room.saturating_sub(std.text.str_width(name))))
-        let date_match = dated && !hit.positions.is_empty() && hit.positions[0] < 11
-        out.push(paint(suffix, if date_match { AMBER } else if selected { "38;5;250" } else { MUTE }, color))
+        let quiet = if selected { "38;5;250" } else { MUTE }
+        if dated && !suffix.is_empty() {
+            // The date is the name's first ten bytes: mark its matches one by one, like the name's.
+            out.push(paint("   ", quiet, color))
+            let from: u64 = 0
+            let lit = hit.positions.contains(0)
+            for at in 1..date.len() + 1 {
+                let next = at < date.len() && hit.positions.contains(at)
+                if at == date.len() || next != lit {
+                    out.push(paint(date[from..at].clone(), if lit { MATCH } else { quiet }, color))
+                    from = at
+                    lit = next
+                }
+            }
+            out.push(paint("  $age_col", quiet, color))
+        } else {
+            out.push(paint(suffix, quiet, color))
+        }
     }
     if selected && color {
         let highlight = if marked { "\x1b[48;5;52;38;5;255m" } else { "\x1b[48;5;236;38;5;255m" }
