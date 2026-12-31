@@ -105,3 +105,9 @@ test "picker clips to cell boundaries and emits only safe lines" {
         for line in view_text.lines() { assert std.text.str_width(line) <= width }
     }
 }
+
+test "the picker spans the whole terminal" {
+    let frame = render(picker(""), picker_entries(), picker_hits(), 100, 240, 10, false)
+    assert frame.contains(std.text.repeat("─", 240))
+    for line in frame.lines() { if line.contains("just now") { assert std.text.str_width(line) == 240 } }
+}

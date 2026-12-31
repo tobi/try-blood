@@ -39,7 +39,7 @@ test "styled and plain layouts fit each breakpoint and never leak terminal state
         let hits = rank(entries, state.query, 22)
         for key in injected(spec) { assert press(mut state, entries, hits, key, 8) is .Continue }
         for rows in [1u64, 2, 3, 4, 5, 6, 16] {
-            for cols in [1u64, 3, 10, 14, 18, 30, 31, 36, 51, 52, 68, 100, 128] {
+            for cols in [1u64, 3, 10, 14, 18, 30, 31, 36, 51, 52, 68, 100, 128, 240] {
                 for color in [false, true] {
                     let body = render(state, entries, hits, 22, cols, rows, color)
                     if !color { assert !body.contains("\x1b") }
