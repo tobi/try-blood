@@ -1,6 +1,6 @@
 namespace tryblood
 
-pub const VERSION: str = "0.5.0"
+pub const VERSION: str = "0.5.1"
 priv const HEADER: str = "# if you can read this, nothing has run. Activate try in your shell, then retry:\n# Zsh: source <(command try init zsh)   Bash: source <(command try init bash)\n# Fish: command try init fish | source\n"
 
 priv fn error(message: str) -> u8 needs { std.sys.Stdio } {
