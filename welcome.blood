@@ -38,7 +38,7 @@ priv fn welcome_text(shell: Shell, detailed: bool, color: bool) -> str {
         out.push(usage_row("try -", "Return to the most recent other workspace", color))
         out.push(usage_row("try go <query>", "Open the best match without the picker", color))
         out.push(usage_row("try path [query]", "Print the best matching path", color))
-        out.push(usage_row("try list [query]", "Rank names; add --paths or --limit N", color))
+        out.push(usage_row("try list [query]", "Rank names; --paths, --print0, --limit N", color))
         out.push(usage_row("try new <name>", "Create a dated workspace", color))
         out.push(usage_row("try rename <old> <new>", "Rename an exact name or unique suffix", color))
         out.push(usage_row("try remove <name>", "Review deletion and confirm with YES", color))

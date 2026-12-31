@@ -20,6 +20,8 @@ test "CLI gate and option termination" {
     }
     assert route(options(["init", "fish"])) is .Init
     assert route(options(["exec", "go"])) is .Exec(.Invalid(_))
+    assert options(["exec", "list", "--print0"]).print0
+    assert route(options(["exec", "go", "x", "--print0"])) is .Exec(.Invalid(_))
     assert route(options(["exec", "go", "x", "--paths"])) is .Exec(.Invalid(_))
     assert route(options(["exec", "list", "--limit=0"])) is .Error(_)
     assert route(options(["exec", "list", "--limit", "-1"])) is .Error(_)

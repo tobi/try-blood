@@ -15,6 +15,7 @@ pub struct Options {
     pub snapshot: bool = false
     pub color: ColorMode = .Auto
     pub paths: bool = false
+    pub print0: bool = false
     pub limit: u64 = 0
     pub help: bool = false
     pub version: bool = false
@@ -65,6 +66,7 @@ pub fn options(args: Vec<str>) -> Options {
             "--help" | "-h" => { opts.help = true }
             "--and-exit" => { opts.snapshot = true }
             "--no-expand-tokens" => {}
+            "--print0" => { opts.print0 = true }
             "--paths" => { opts.paths = true }
             "--color" => opts.color = .Always
             "--no-colors" => opts.color = .Never
@@ -90,7 +92,7 @@ priv fn command(opts: Options) -> Command {
     let cmd = args.get(0) ?? ""
     let a = args.get(1) ?? ""
     let b = args.get(2) ?? ""
-    if cmd != "list" && (opts.paths || opts.limit > 0) { return .Invalid("--paths and --limit are for try list only") }
+    if cmd != "list" && (opts.paths || opts.print0 || opts.limit > 0) { return .Invalid("--paths, --print0 and --limit are for try list only") }
     let tail = if n > 1 { std.text.join(args.slice(1, n), " ") } else { "" }
     match cmd {
         "-" => if n == 1 { .Previous } else { .Invalid("Usage: try -") },
